@@ -635,16 +635,22 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         <h1>אימון חופשי</h1>
         <p style="color:var(--muted); font-size:0.9em; margin-bottom:10px;">תיעוד קרדיו ומכשירים. נכנס ליומן, לנתונים וליעד השבועי.</p>
         <div class="filter-row" id="cardioTypeChips"></div>
+        <div id="cardioOtherWrap" style="display:none;">
+          <label style="display:block; margin:12px 0 4px; color:var(--text2);">מה האימון?</label>
+          <input type="text" id="cardioOtherName" maxlength="40" placeholder="למשל יוגה, ריקוד, טיול" style="width:100%;">
+        </div>
         <label style="display:block; margin:12px 0 4px; color:var(--text2);">כמה זמן (דקות)</label>
         <input type="number" id="cardioMinutes" inputmode="numeric" min="1" max="600" placeholder="למשל 30" style="width:100%;">
         <div id="cardioInclineWrap">
           <label style="display:block; margin:12px 0 4px; color:var(--text2);">שיפוע (%) - לא חובה</label>
           <input type="number" id="cardioIncline" inputmode="decimal" min="0" max="40" step="0.5" placeholder="למשל 8" style="width:100%;">
         </div>
-        <label style="display:block; margin:12px 0 4px; color:var(--text2);">מהירות (קמ"ש) - לא חובה</label>
-        <input type="number" id="cardioSpeed" inputmode="decimal" min="0" max="40" step="0.1" placeholder="למשל 5.5" style="width:100%;">
+        <label style="display:block; margin:12px 0 4px; color:var(--text2);">מהירות (קמ"ש) - לא חובה, אפשר גם טווח משוער</label>
+        <input type="text" id="cardioSpeed" inputmode="text" autocomplete="off" placeholder="למשל 5.5 או 4-4.5" style="width:100%;">
         <label style="display:block; margin:12px 0 4px; color:var(--text2);">תאריך</label>
-        <input type="date" id="cardioDate" style="width:100%;">
+        <input type="date" id="cardioDate" onchange="cardioDateChanged()" style="width:100%;">
+        <label style="display:block; margin:12px 0 4px; color:var(--text2);">שעה - לא חובה</label>
+        <input type="time" id="cardioTime" style="width:100%;">
         <button class="success" onclick="saveCardio()" style="width:100%; font-size:1.15em; padding:15px; margin-top:20px;"><i class="ic ic-check"></i>שמור ביומן</button>
       </div>
     </div>
@@ -723,10 +729,10 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         </div>
         <div class="controls" style="flex-wrap: wrap;">
           <button class="success" onclick="toggleWorkout()" id="startBtn" style="flex: 1 1 100%;"><i class="ic ic-play"></i>התחל</button>
-          <button onclick="prevPhase()" style="flex: 1; background:var(--neutral); color:var(--onneutral); font-size:0.85em;"><i class="ic ic-prev"sm></i>הקודם</button>
-          <button onclick="restartCurrentExercise()" style="flex: 1; background:var(--neutral); color:var(--onneutral); font-size:0.85em;"><i class="ic ic-repeat"sm></i>מחדש</button>
-          <button onclick="skipPhase()" style="flex: 1; background:var(--neutral); color:var(--onneutral); font-size:0.85em;">הבא<i style="margin-inline-end:0;margin-inline-start:6px" class="ic ic-next"sm></i></button>
-          <button class="danger" onclick="resetWorkout()" style="flex: 1; font-size:0.85em;"><i class="ic ic-restart"sm></i>אפס</button>
+          <button onclick="prevPhase()" style="flex: 1; background:var(--neutral); color:var(--onneutral); font-size:0.85em;"><i class="ic ic-prev sm"></i>הקודם</button>
+          <button onclick="restartCurrentExercise()" style="flex: 1; background:var(--neutral); color:var(--onneutral); font-size:0.85em;"><i class="ic ic-repeat sm"></i>מחדש</button>
+          <button onclick="skipPhase()" style="flex: 1; background:var(--neutral); color:var(--onneutral); font-size:0.85em;">הבא<i style="margin-inline-end:0;margin-inline-start:6px" class="ic ic-next sm"></i></button>
+          <button class="danger" onclick="resetWorkout()" style="flex: 1; font-size:0.85em;"><i class="ic ic-restart sm"></i>אפס</button>
         </div>
       </div>
     </div>
@@ -813,7 +819,8 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
     // ===== EXERCISE LIBRARY - search terms sent to WorkoutX's fuzzy name search =====
     // Body-area categories
     const I = (n, c) => `<i class="ic ic-${n}${c ? " " + c : ""}"></i>`;
-    const cleanName = n => String(n || "").replace(/^[^\p{L}\p{N}]+/u, "");
+    const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+    const cleanName = n => esc(String(n || "").replace(/^[^\p{L}\p{N}]+/u, ""));
 
     const AREAS = {
       glutes: 'ישבן וירך אחורית',
@@ -1071,6 +1078,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       { id: 'walk_out', emoji: '🚶', label: 'הליכה בחוץ' },
       { id: 'run_out', emoji: '👟', label: 'ריצה בחוץ' },
       { id: 'swim', emoji: '🏊', label: 'שחייה' },
+      { id: 'pilates', emoji: '🧘', label: 'פילאטיס' },
       { id: 'other', emoji: '🔥', label: 'אחר' }
     ];
     // Body areas each cardio type counts toward (one count per session)
@@ -1084,6 +1092,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       walk_out: ['quads'],
       run_out: ['quads'],
       swim: [],
+      pilates: ['core'],
       other: []
     };
     let cardioSelectedType = 'treadmill_incline';
@@ -1098,6 +1107,32 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         `<button class="chip ${t.id === cardioSelectedType ? 'active' : ''}" onclick="selectCardioType('${t.id}')">${t.label}</button>`
       ).join('');
       document.getElementById('cardioInclineWrap').style.display = cardioSelectedType === 'treadmill_incline' ? 'block' : 'none';
+      document.getElementById('cardioOtherWrap').style.display = cardioSelectedType === 'other' ? 'block' : 'none';
+    }
+
+    function nowTimeStr() {
+      const d = new Date();
+      return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+    }
+
+    // Date changed: the default "now" time only makes sense for today, so clear it for other days
+    function cardioDateChanged() {
+      const t = document.getElementById('cardioTime');
+      if (document.getElementById('cardioDate').value === todayLocalStr()) { if (!t.value) t.value = nowTimeStr(); }
+      else t.value = '';
+    }
+
+    // "5.5" -> 5.5, "4-4.5" / "4 עד 4.5" -> "4-4.5", empty -> '' ; invalid -> null
+    function parseSpeed(raw) {
+      let v = String(raw || '').trim().replace(/,/g, '.').replace(/[–—~]/g, '-').replace(/\s*עד\s*/g, '-');
+      if (!v) return '';
+      const m = v.match(/^(\d+(?:\.\d+)?)(?:\s*-\s*(\d+(?:\.\d+)?))?$/);
+      if (!m) return null;
+      let a = parseFloat(m[1]), b = m[2] !== undefined ? parseFloat(m[2]) : null;
+      if (a > 40 || (b !== null && b > 40)) return null;
+      if (b === null) return a > 0 ? a : '';
+      if (a > b) [a, b] = [b, a];
+      return a === b ? a : a + '-' + b;
     }
 
     function selectCardioType(id) {
@@ -1112,8 +1147,10 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         document.getElementById('cardioMinutes').value = last && last.minutes ? last.minutes : '';
         document.getElementById('cardioIncline').value = last && last.incline ? last.incline : '';
         document.getElementById('cardioSpeed').value = last && last.speed ? last.speed : '';
+        document.getElementById('cardioOtherName').value = last && last.otherName ? last.otherName : '';
       } catch (e) {}
       document.getElementById('cardioDate').value = todayLocalStr();
+      document.getElementById('cardioTime').value = nowTimeStr();
       renderCardioChips();
       showScreen('cardio');
     }
@@ -1123,11 +1160,14 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       if (!minutes || minutes <= 0) { alert('נא להזין כמה דקות עשית'); return; }
       const type = CARDIO_TYPES.find(t => t.id === cardioSelectedType) || CARDIO_TYPES[0];
       const incline = cardioSelectedType === 'treadmill_incline' ? parseFloat(document.getElementById('cardioIncline').value) : NaN;
-      const speed = parseFloat(document.getElementById('cardioSpeed').value);
+      const speed = parseSpeed(document.getElementById('cardioSpeed').value);
+      if (speed === null) { alert('המהירות לא תקינה. אפשר לכתוב מספר (5.5) או טווח (4-4.5)'); return; }
+      const otherName = document.getElementById('cardioOtherName').value.trim();
+      const time = document.getElementById('cardioTime').value || '';
       const date = document.getElementById('cardioDate').value || todayLocalStr();
       if (date > todayLocalStr()) { alert('אי אפשר לתעד אימון בתאריך עתידי'); return; }
 
-      try { localStorage.setItem('cardioLast', JSON.stringify({ type: type.id, minutes, incline: isNaN(incline) ? '' : incline, speed: isNaN(speed) ? '' : speed })); } catch (e) {}
+      try { localStorage.setItem('cardioLast', JSON.stringify({ type: type.id, minutes, incline: isNaN(incline) ? '' : incline, speed: speed, otherName: otherName })); } catch (e) {}
 
       // Weekly-goal logic matches regular workouts: one counted session per day, current week only
       const dayAlreadyCounted = workoutLog.some(e => e.date === date);
@@ -1148,11 +1188,12 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       }
 
       const entry = {
-        date, name: type.label, kind: 'cardio', cardioType: type.id,
+        date, name: (type.id === 'other' && otherName) ? otherName : type.label, kind: 'cardio', cardioType: type.id,
         exerciseCount: 0, totalSeconds: Math.round(minutes * 60), exercises: []
       };
       if (!isNaN(incline) && incline > 0) entry.incline = incline;
-      if (!isNaN(speed) && speed > 0) entry.speed = speed;
+      if (speed !== '') entry.speed = speed;
+      if (time) entry.time = time;
       const recBefore = computeRecords(workoutLog);
       workoutLog.unshift(entry);
       workoutLog.sort((a, b) => b.date.localeCompare(a.date));
@@ -1168,7 +1209,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         }
       }
       saveStats();
-      showCompleteScreen(newly, hitGoalNow, `${type.label} · ${formatDuration(Math.round(minutes * 60))}`);
+      showCompleteScreen(newly, hitGoalNow, `${entry.name} · ${formatDuration(Math.round(minutes * 60))}`);
     }
 
     function deleteCardioEntry(idx) {
@@ -1235,7 +1276,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
           <div style="flex:1;">
             <b>היעד השבועי</b>
             <span class="s">${msg}</span><br>
-            <button class="edit" onclick="editWeeklyGoal()"><i class="ic ic-pencil"sm></i>שינוי יעד</button>
+            <button class="edit" onclick="editWeeklyGoal()"><i class="ic ic-pencil sm"></i>שינוי יעד</button>
           </div>
         </div>`;
       bar.innerHTML = `
@@ -1548,7 +1589,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       let html = '<div style="background:var(--card); border-radius:10px; padding:14px; margin-bottom:16px;">';
       html += '<p style="font-size:0.95em; color:var(--accent); font-weight:600; margin-bottom:6px;"><i class="ic ic-trophy"></i>שיאים אישיים</p>';
       html += row('clock', 'האימון הארוך ביותר', formatDuration(Math.round(r.sessionMin * 60)), `${r.sessionName} · ${fmtDateShort(r.sessionDate)}`);
-      if (r.cardioMin > 0) html += row('run', 'הקרדיו הארוך ביותר', formatDuration(Math.round(r.cardioMin * 60)), `${r.cardioName} · ${fmtDateShort(r.cardioDate)}`);
+      if (r.cardioMin > 0) html += row('run', 'הקרדיו הארוך ביותר', formatDuration(Math.round(r.cardioMin * 60)), `${cleanName(r.cardioName)} · ${fmtDateShort(r.cardioDate)}`);
       html += row('flame', 'השבוע הכי עמוס', `${r.weekCount} אימונים`, `שבוע מ-${fmtDateShort(r.weekCountStart)} · השבוע: ${cur.length}`);
       html += row('chart', 'הכי הרבה דקות בשבוע', formatDuration(Math.round(r.weekMin * 60)), `שבוע מ-${fmtDateShort(r.weekMinStart)} · השבוע: ${formatDuration(Math.round(curMin * 60))}`);
       html += `<div style="font-size:0.8em; color:var(--info); padding-top:8px;">הרצף הארוך ביותר שלך: ${longestStreak(fullLog)} שבועות ברצף ביעד</div>`;
@@ -1780,15 +1821,15 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         if (entry.kind === 'cardio') {
           const extras = [];
           if (entry.incline) extras.push(`שיפוע ${entry.incline}%`);
-          if (entry.speed) extras.push(`${entry.speed} קמ"ש`);
+          if (entry.speed) extras.push(`<span dir="ltr">${esc(entry.speed)}</span> קמ"ש`);
           const cAreas = (CARDIO_AREAS[entry.cardioType] || []).map(a => AREAS[a] || a).join(' • ');
           return `
         <div class="workout-item" style="border-right:3px solid var(--cardio);">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>${cleanName(entry.name)}</strong>
-            <button onclick="deleteCardioEntry(${idx})" style="margin:0; padding:2px 8px; background:var(--neutral); color:var(--onneutral); font-size:0.85em;" class="icon-only" aria-label="מחק"><i class="ic ic-trash"sm></i></button>
+            <button onclick="deleteCardioEntry(${idx})" style="margin:0; padding:2px 8px; background:var(--neutral); color:var(--onneutral); font-size:0.85em;" class="icon-only" aria-label="מחק"><i class="ic ic-trash sm"></i></button>
           </div>
-          <p style="font-size:0.85em; color:var(--muted); margin-top:4px;">${entry.date} · ${formatDuration(entry.totalSeconds)}${extras.length ? ' · ' + extras.join(' · ') : ''}</p>
+          <p style="font-size:0.85em; color:var(--muted); margin-top:4px;">${entry.date}${entry.time ? ' · ' + esc(entry.time) : ''} · ${formatDuration(entry.totalSeconds)}${extras.length ? ' · ' + extras.join(' · ') : ''}</p>
           ${cAreas ? `<p style="font-size:0.75em; color:var(--accent); margin-top:4px;">${cAreas}</p>` : ''}
         </div>`;
         }
@@ -2770,7 +2811,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         <div class="workout-card">
           <h3>${w.name}</h3>
           <p>${w.exercises.length} תרגילים${meta.hasStretch ? ' · כולל מתיחות' : ''}</p>
-          <p class="routine-meta"><i class="ic ic-clock"sm></i>${formatTime(meta.totalSeconds)} דקות</p>
+          <p class="routine-meta"><i class="ic ic-clock sm"></i>${formatTime(meta.totalSeconds)} דקות</p>
           <div class="button-group">
             <button onclick="previewWorkout(${w.id})" style="background:var(--neutral); color:var(--onneutral);"><i class="ic ic-eye"></i>תצוגה</button>
             <button class="success" onclick="loadWorkout(${w.id})" style="flex: 1;"><i class="ic ic-play"></i>התחל</button>

@@ -635,6 +635,10 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         <h1>אימון חופשי</h1>
         <p style="color:var(--muted); font-size:0.9em; margin-bottom:10px;">תיעוד קרדיו ומכשירים. נכנס ליומן, לנתונים וליעד השבועי.</p>
         <div class="filter-row" id="cardioTypeChips"></div>
+        <div id="cardioAreasWrap" style="display:none;">
+          <label style="display:block; margin:12px 0 4px; color:var(--text2);">אילו אזורים עבדו? (אפשר כמה, נכנס למפת הגוף)</label>
+          <div class="filter-row" id="cardioAreaChips"></div>
+        </div>
         <div id="cardioOtherWrap" style="display:none;">
           <label style="display:block; margin:12px 0 4px; color:var(--text2);">מה האימון?</label>
           <input type="text" id="cardioOtherName" maxlength="40" placeholder="למשל יוגה, ריקוד, טיול" style="width:100%;">
@@ -651,7 +655,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
         <input type="date" id="cardioDate" onchange="cardioDateChanged()" style="width:100%;">
         <label style="display:block; margin:12px 0 4px; color:var(--text2);">שעה - לא חובה</label>
         <input type="time" id="cardioTime" style="width:100%;">
-        <button class="success" onclick="saveCardio()" style="width:100%; font-size:1.15em; padding:15px; margin-top:20px;"><i class="ic ic-check"></i>שמור ביומן</button>
+        <button class="success" id="cardioSaveBtn" onclick="saveCardio()" style="width:100%; font-size:1.15em; padding:15px; margin-top:20px;"><i class="ic ic-check"></i>שמור ביומן</button>
       </div>
     </div>
 
@@ -1096,6 +1100,11 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       other: []
     };
     let cardioSelectedType = 'treadmill_incline';
+    // Areas chosen by hand for session types whose areas vary (pilates, other)
+    const CARDIO_PICK_TYPES = ['pilates', 'other'];
+    const CARDIO_PICK_AREAS = ['core', 'glutes', 'quads', 'back', 'chest', 'shoulders', 'arms'];
+    let cardioPickedAreas = [];
+    const cardioAreasOf = e => Array.isArray(e.areas) ? e.areas : (CARDIO_AREAS[e.cardioType] || []);
 
     function todayLocalStr() {
       const d = new Date();
@@ -1108,6 +1117,16 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       ).join('');
       document.getElementById('cardioInclineWrap').style.display = cardioSelectedType === 'treadmill_incline' ? 'block' : 'none';
       document.getElementById('cardioOtherWrap').style.display = cardioSelectedType === 'other' ? 'block' : 'none';
+      const pick = CARDIO_PICK_TYPES.includes(cardioSelectedType);
+      document.getElementById('cardioAreasWrap').style.display = pick ? 'block' : 'none';
+      document.getElementById('cardioAreaChips').innerHTML = CARDIO_PICK_AREAS.map(a =>
+        `<button class="chip ${cardioPickedAreas.includes(a) ? 'active' : ''}" onclick="toggleCardioArea('${a}')">${AREAS[a]}</button>`
+      ).join('');
+    }
+
+    function toggleCardioArea(a) {
+      cardioPickedAreas = cardioPickedAreas.includes(a) ? cardioPickedAreas.filter(x => x !== a) : [...cardioPickedAreas, a];
+      renderCardioChips();
     }
 
     function nowTimeStr() {
@@ -1137,10 +1156,16 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
 
     function selectCardioType(id) {
       cardioSelectedType = id;
+      cardioPickedAreas = (CARDIO_AREAS[id] || []).slice();
       renderCardioChips();
     }
 
+    let editingCardioIdx = null;
+    const CARDIO_SAVE_LABEL = '<i class="ic ic-check"></i>שמור ביומן';
+
     function goToCardio() {
+      editingCardioIdx = null;
+      document.getElementById('cardioSaveBtn').innerHTML = CARDIO_SAVE_LABEL;
       try {
         const last = JSON.parse(localStorage.getItem('cardioLast') || 'null');
         if (last && CARDIO_TYPES.some(t => t.id === last.type)) cardioSelectedType = last.type;
@@ -1151,6 +1176,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       } catch (e) {}
       document.getElementById('cardioDate').value = todayLocalStr();
       document.getElementById('cardioTime').value = nowTimeStr();
+      cardioPickedAreas = (CARDIO_AREAS[cardioSelectedType] || []).slice();
       renderCardioChips();
       showScreen('cardio');
     }
@@ -1166,6 +1192,25 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       const time = document.getElementById('cardioTime').value || '';
       const date = document.getElementById('cardioDate').value || todayLocalStr();
       if (date > todayLocalStr()) { alert('אי אפשר לתעד אימון בתאריך עתידי'); return; }
+
+      if (editingCardioIdx !== null) {
+        const entry = workoutLog[editingCardioIdx];
+        editingCardioIdx = null;
+        document.getElementById('cardioSaveBtn').innerHTML = CARDIO_SAVE_LABEL;
+        if (!entry || entry.kind !== 'cardio') { showLog(); return; }
+        entry.date = date;
+        entry.name = (type.id === 'other' && otherName) ? otherName : type.label;
+        entry.cardioType = type.id;
+        entry.totalSeconds = Math.round(minutes * 60);
+        if (!isNaN(incline) && incline > 0) entry.incline = incline; else delete entry.incline;
+        if (speed !== '') entry.speed = speed; else delete entry.speed;
+        if (time) entry.time = time; else delete entry.time;
+        if (CARDIO_PICK_TYPES.includes(type.id)) entry.areas = cardioPickedAreas.slice(); else delete entry.areas;
+        workoutLog.sort((a, b) => b.date.localeCompare(a.date));
+        saveLog();
+        showLog();
+        return;
+      }
 
       try { localStorage.setItem('cardioLast', JSON.stringify({ type: type.id, minutes, incline: isNaN(incline) ? '' : incline, speed: speed, otherName: otherName })); } catch (e) {}
 
@@ -1194,6 +1239,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       if (!isNaN(incline) && incline > 0) entry.incline = incline;
       if (speed !== '') entry.speed = speed;
       if (time) entry.time = time;
+      if (CARDIO_PICK_TYPES.includes(type.id)) entry.areas = cardioPickedAreas.slice();
       const recBefore = computeRecords(workoutLog);
       workoutLog.unshift(entry);
       workoutLog.sort((a, b) => b.date.localeCompare(a.date));
@@ -1210,6 +1256,25 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       }
       saveStats();
       showCompleteScreen(newly, hitGoalNow, `${entry.name} · ${formatDuration(Math.round(minutes * 60))}`);
+    }
+
+    // Edit an existing free-workout entry in place (does not touch the weekly goal or achievements)
+    function editCardioEntry(idx) {
+      const entry = workoutLog[idx];
+      if (!entry || entry.kind !== 'cardio') return;
+      editingCardioIdx = idx;
+      cardioSelectedType = CARDIO_TYPES.some(t => t.id === entry.cardioType) ? entry.cardioType : 'other';
+      document.getElementById('cardioMinutes').value = Math.round((entry.totalSeconds || 0) / 60 * 10) / 10;
+      document.getElementById('cardioIncline').value = entry.incline || '';
+      document.getElementById('cardioSpeed').value = entry.speed || '';
+      document.getElementById('cardioDate').value = entry.date;
+      document.getElementById('cardioTime').value = entry.time || '';
+      const nm = String(entry.name || '').replace(/^[^\p{L}\p{N}]+/u, '');
+      document.getElementById('cardioOtherName').value = (cardioSelectedType === 'other' && nm && nm !== 'אחר') ? nm : '';
+      cardioPickedAreas = cardioAreasOf(entry).slice();
+      document.getElementById('cardioSaveBtn').innerHTML = '<i class="ic ic-check"></i>עדכן רשומה';
+      renderCardioChips();
+      showScreen('cardio');
     }
 
     function deleteCardioEntry(idx) {
@@ -1623,7 +1688,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       fullLog.forEach(e => {
         const wi = weeks.indexOf(localWeekStart(e.date));
         const tags = [];
-        if (e.kind === 'cardio') (CARDIO_AREAS[e.cardioType] || []).forEach(a => tags.push(a));
+        if (e.kind === 'cardio') cardioAreasOf(e).forEach(a => tags.push(a));
         (e.exercises || []).forEach(ex => (ex.areas || []).forEach(a => tags.push(a)));
         tags.forEach(a => {
           if (!grid[a]) return;
@@ -1733,7 +1798,7 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
       log.forEach(entry => {
         totalSeconds += entry.totalSeconds || 0;
         if (entry.kind === 'cardio') {
-          (CARDIO_AREAS[entry.cardioType] || []).forEach(a => { areaCounts[a] = (areaCounts[a] || 0) + 1; });
+          cardioAreasOf(entry).forEach(a => { areaCounts[a] = (areaCounts[a] || 0) + 1; });
         }
         (entry.exercises || []).forEach(ex => {
           if (ex.stretchType === 'dynamic') dynamicCount++;
@@ -1822,12 +1887,15 @@ button.danger { background: color-mix(in srgb, var(--bad) 10%, transparent); col
           const extras = [];
           if (entry.incline) extras.push(`שיפוע ${entry.incline}%`);
           if (entry.speed) extras.push(`<span dir="ltr">${esc(entry.speed)}</span> קמ"ש`);
-          const cAreas = (CARDIO_AREAS[entry.cardioType] || []).map(a => AREAS[a] || a).join(' • ');
+          const cAreas = cardioAreasOf(entry).map(a => AREAS[a] || a).join(' • ');
           return `
         <div class="workout-item" style="border-right:3px solid var(--cardio);">
           <div style="display:flex; justify-content:space-between; align-items:center;">
             <strong>${cleanName(entry.name)}</strong>
-            <button onclick="deleteCardioEntry(${idx})" style="margin:0; padding:2px 8px; background:var(--neutral); color:var(--onneutral); font-size:0.85em;" class="icon-only" aria-label="מחק"><i class="ic ic-trash sm"></i></button>
+            <span style="display:flex; gap:6px;">
+              <button onclick="editCardioEntry(${idx})" style="margin:0; padding:2px 8px; background:var(--neutral); color:var(--onneutral); font-size:0.85em;" class="icon-only" aria-label="ערוך"><i class="ic ic-pencil sm"></i></button>
+              <button onclick="deleteCardioEntry(${idx})" style="margin:0; padding:2px 8px; background:var(--neutral); color:var(--onneutral); font-size:0.85em;" class="icon-only" aria-label="מחק"><i class="ic ic-trash sm"></i></button>
+            </span>
           </div>
           <p style="font-size:0.85em; color:var(--muted); margin-top:4px;">${entry.date}${entry.time ? ' · ' + esc(entry.time) : ''} · ${formatDuration(entry.totalSeconds)}${extras.length ? ' · ' + extras.join(' · ') : ''}</p>
           ${cAreas ? `<p style="font-size:0.75em; color:var(--accent); margin-top:4px;">${cAreas}</p>` : ''}
